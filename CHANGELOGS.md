@@ -2,6 +2,14 @@
 
 ## Nov 2026
 
+- Removed:
+    - the unused `install-hyprmod.sh` module from `install-scripts/`
+        - The script only piped the upstream `BlueManCZ/hyprmod` remote installer into `sh`,
+        - and nothing invoked it: `install.sh` names its modules explicitly, and no menu,
+        - tag or `preset.sh` entry referenced it, so it was dead weight in the module directory
+        - Its `hyprMOD` note under Aug 2026 is dropped as well; removing the script leaves
+        - the installed module set unchanged
+
 - Fixed:
     - `quickshell.sh` failed when `quickshell-git` was already installed
         - Both packages ship `/usr/bin/quickshell`, so the COPR install aborted with `file /usr/bin/quickshell conflicts between attempted installs of quickshell and quickshell-git`
@@ -89,7 +97,6 @@
     - `nwg-dock-hyprland`
         - Building from source COPR version had issues
     - UV and PIPX to dependencies
-    - `hyprMOD` install script for future consideration
 
 ## May 2026
 
