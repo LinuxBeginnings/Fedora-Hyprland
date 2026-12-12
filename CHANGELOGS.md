@@ -1,5 +1,13 @@
 ## CHANGELOGS
 
+## Dec 2026
+
+- Fixed:
+    - `ags.sh` reported `nodejs-npm` as failed although npm was usable
+        - `nodejs-npm` is its own package on newer Fedora releases and part of `nodejs` on older ones, so the exact-name check missed a valid install
+        - The dependency list now asks for `nodejs`, and the script checks the `npm` command instead of the package name
+        - A missing npm now fails early with a clear message instead of breaking `npm install` later
+
 ## Nov 2026
 
 - Removed:

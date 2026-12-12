@@ -12,7 +12,7 @@
 ags=(
 	cmake
     typescript
-    nodejs-npm
+    nodejs
     meson
     gjs 
     gjs-devel
@@ -65,6 +65,18 @@ printf "\n%s - Installing ${SKY_BLUE}Aylur's GTK shell $ags_tag${RESET} Dependen
 for PKG1 in "${ags[@]}"; do
     install_package "$PKG1" "$LOG"
 done
+
+# npm is a separate nodejs-npm package on newer Fedora releases and ships inside
+# nodejs on older ones. Check the npm command, not one fixed package name, so a
+# correct install is not reported as failed.
+if ! command -v npm >/dev/null 2>&1; then
+    install_package "nodejs-npm" "$LOG" || true
+fi
+
+if ! command -v npm >/dev/null 2>&1; then
+    echo -e "\n${ERROR} ${YELLOW}npm${RESET} is missing. Install ${SKY_BLUE}nodejs${RESET} manually (sudo dnf install nodejs), then re-run this script.\n" | tee -a "$LOG"
+    exit 1
+fi
 
 printf "\n%.0s" {1..1}
 
