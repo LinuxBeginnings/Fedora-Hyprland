@@ -16,6 +16,7 @@ Extra=(
     yazi
     uv
     pipx
+    luciole # Noctalia file manager; installed by luciole.sh from the Terra repo
 )
 
 # packages neeeded
@@ -148,6 +149,15 @@ done
 
 if [ $overall_failed -ne 0 ]; then
     echo -e "${ERROR} Some packages failed to uninstall. Please check the log."
+fi
+
+printf "\n%.0s" {1..1}
+
+# Noctalia Luciole is not in the Fedora repositories. Its dedicated installer
+# enables the Terra repository and installs luciole, so the Extra entry above is
+# already satisfied by the time the install loop runs (install_package skips it).
+if [ -f "$SCRIPT_DIR/luciole.sh" ]; then
+    bash "$SCRIPT_DIR/luciole.sh" || echo -e "${WARN} luciole installation failed. Check Install-Logs/." | tee -a "$LOG"
 fi
 
 printf "\n%.0s" {1..1}

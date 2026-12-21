@@ -31,6 +31,7 @@ packages=(
     hyprland
     hyprland-guiutils
     lua
+    luciole # Noctalia file manager (installed by luciole.sh from the Terra repo)
     quickshell
     yazi
 )

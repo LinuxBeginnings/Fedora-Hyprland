@@ -20,6 +20,7 @@ Options:
 Env overrides:
   DEPENDENCIES_SCRIPT     Path to dependencies script
   PACKAGES_SCRIPT         Path to packages script
+  LUCIOLE_SCRIPT          Path to Noctalia Luciole script
   CHECK_SCRIPT            Path to final check script
 EOF
 }
@@ -75,6 +76,7 @@ pick_script() {
 DEPENDENCIES_SCRIPT="${DEPENDENCIES_SCRIPT:-$(pick_script "dependencies" || pick_script "base")}"
 PACKAGES_SCRIPT="${PACKAGES_SCRIPT:-$(pick_script "hypr-pkgs" || pick_script "pkgs")}"
 CHECK_SCRIPT="${CHECK_SCRIPT:-$(pick_script "Final-Check" || pick_script "Final")}"
+LUCIOLE_SCRIPT="${LUCIOLE_SCRIPT:-$SCRIPT_DIR/luciole.sh}"
 PRE_CLEANUP_SCRIPT="$(pick_script "pre-cleanup" || true)"
 
 if [ -n "$DEPENDENCIES_SCRIPT" ] && [ ! -f "$DEPENDENCIES_SCRIPT" ]; then
@@ -89,6 +91,10 @@ if [ -n "$CHECK_SCRIPT" ] && [ ! -f "$CHECK_SCRIPT" ]; then
   echo "Script not found: $CHECK_SCRIPT"
   exit 1
 fi
+if [ -n "$LUCIOLE_SCRIPT" ] && [ ! -f "$LUCIOLE_SCRIPT" ]; then
+  echo "Script not found: $LUCIOLE_SCRIPT"
+  exit 1
+fi
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && [ ! -f "$PRE_CLEANUP_SCRIPT" ]; then
   echo "Script not found: $PRE_CLEANUP_SCRIPT"
   exit 1
@@ -98,6 +104,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run. Scripts that would execute:"
   [ -n "$DEPENDENCIES_SCRIPT" ] && echo "  dependencies: $DEPENDENCIES_SCRIPT"
   [ -n "$PACKAGES_SCRIPT" ] && echo "  packages: $PACKAGES_SCRIPT"
+  if ! command -v luciole >/dev/null 2>&1; then
+    [ -n "$LUCIOLE_SCRIPT" ] && echo "  luciole: $LUCIOLE_SCRIPT (adds the Terra repo and installs luciole)"
+  else
+    echo "  luciole: skipped (luciole already installed at $(command -v luciole))"
+  fi
   [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && echo "  pre-cleanup: $PRE_CLEANUP_SCRIPT"
   [ -n "$CHECK_SCRIPT" ] && echo "  final check: $CHECK_SCRIPT"
   exit 0
@@ -106,6 +117,7 @@ fi
 RUN_STAMP="$(date +%d-%H%M%S)"
 DEPENDENCIES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_dependencies.log"
 PACKAGES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_packages.log"
+LUCIOLE_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_luciole.log"
 PRE_CLEANUP_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_pre-cleanup.log"
 CHECK_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_check.log"
 
@@ -115,6 +127,7 @@ strip_ansi() {
 
 dependencies_status=0
 packages_status=0
+luciole_status=0
 pre_cleanup_status=0
 check_status=0
 
@@ -129,6 +142,20 @@ if [ -n "$PACKAGES_SCRIPT" ]; then
   echo "Running packages script: $(basename "$PACKAGES_SCRIPT")"
   bash "$PACKAGES_SCRIPT" 2>&1 | tee "$PACKAGES_LOG"
   packages_status=${PIPESTATUS[0]}
+fi
+
+# Luciole is not in the Fedora repositories: the dedicated script enables the
+# Terra repository and installs it. Run it only when luciole is missing.
+if ! command -v luciole >/dev/null 2>&1; then
+  if [ -n "$LUCIOLE_SCRIPT" ]; then
+    echo
+    echo "luciole not found. Running Luciole script (adds the Terra repo): $(basename "$LUCIOLE_SCRIPT")"
+    bash "$LUCIOLE_SCRIPT" 2>&1 | tee "$LUCIOLE_LOG"
+    luciole_status=${PIPESTATUS[0]}
+  fi
+else
+  echo
+  echo "luciole already installed ($(command -v luciole)). Skipping Luciole script."
 fi
 
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ]; then
@@ -147,6 +174,7 @@ fi
 
 clean_dependencies_log="$(mktemp)"
 clean_packages_log="$(mktemp)"
+clean_luciole_log="$(mktemp)"
 clean_check_log="$(mktemp)"
 if [ -f "$DEPENDENCIES_LOG" ]; then
   strip_ansi < "$DEPENDENCIES_LOG" > "$clean_dependencies_log"
@@ -154,12 +182,15 @@ fi
 if [ -f "$PACKAGES_LOG" ]; then
   strip_ansi < "$PACKAGES_LOG" > "$clean_packages_log"
 fi
+if [ -f "$LUCIOLE_LOG" ]; then
+  strip_ansi < "$LUCIOLE_LOG" > "$clean_luciole_log"
+fi
 if [ -f "$CHECK_LOG" ]; then
   strip_ansi < "$CHECK_LOG" > "$clean_check_log"
 fi
 
-mapfile -t installed_pkgs < <(awk '/\[OK\] Package /{print $3}' "$clean_packages_log" 2>/dev/null | sort -u)
-mapfile -t failed_pkgs < <(awk '/failed to install/{print $2}' "$clean_packages_log" 2>/dev/null | sort -u)
+mapfile -t installed_pkgs < <(cat "$clean_packages_log" "$clean_luciole_log" 2>/dev/null | awk '/\[OK\] Package /{print $3}' | sort -u)
+mapfile -t failed_pkgs < <(cat "$clean_packages_log" "$clean_luciole_log" 2>/dev/null | awk '/failed to install/{print $2}' | sort -u)
 
 latest_final_log="$(ls -t "$LOG_DIR"/00_CHECK-*_installed.log 2>/dev/null | head -n 1)"
 missing_pkgs=()
@@ -167,19 +198,25 @@ if [ -n "$latest_final_log" ] && [ -f "$latest_final_log" ]; then
   mapfile -t missing_pkgs < <(strip_ansi < "$latest_final_log" | awk 'NF==1')
 fi
 
-rm -f "$clean_dependencies_log" "$clean_packages_log" "$clean_check_log"
+rm -f "$clean_dependencies_log" "$clean_packages_log" "$clean_luciole_log" "$clean_check_log"
 
 echo
 echo "Summary"
 echo "-------"
 echo "Dependencies script: ${DEPENDENCIES_SCRIPT:-none}"
 echo "Packages script: ${PACKAGES_SCRIPT:-none}"
+if ! command -v luciole >/dev/null 2>&1; then
+  echo "Luciole script: ${LUCIOLE_SCRIPT:-none}"
+else
+  echo "Luciole script: ${LUCIOLE_SCRIPT:-none} (luciole present)"
+fi
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup script: ${PRE_CLEANUP_SCRIPT:-none}"
 fi
 echo "Final check script: ${CHECK_SCRIPT:-none}"
 echo "Dependencies exit status: $dependencies_status"
 echo "Packages exit status: $packages_status"
+echo "Luciole exit status: $luciole_status"
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup exit status: $pre_cleanup_status"
 fi

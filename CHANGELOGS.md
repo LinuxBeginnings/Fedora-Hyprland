@@ -8,6 +8,12 @@
         - The dependency list now asks for `nodejs`, and the script checks the `npm` command instead of the package name
         - A missing npm now fails early with a clear message instead of breaking `npm install` later
 
+- Added:
+    - `luciole` (Noctalia file manager) to the default install and the final check
+        - It is not in the Fedora repositories, so `install-scripts/luciole.sh` enables the third-party Terra repository (`https://terrapkg.com`) and installs the stable `luciole` package
+        - `00-hypr-pkgs.sh` runs `luciole.sh` before the package loop, and `update-deps.sh` installs it on upgrades when it is missing
+        - `02-Final-Check.sh` verifies `luciole`, and `uninstall.sh` can remove it
+
 ## Nov 2026
 
 - Removed:
