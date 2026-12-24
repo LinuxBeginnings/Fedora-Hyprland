@@ -128,6 +128,28 @@ done
 
 printf "\n%.0s" {1..1}
 
+# ghostty 1.4 bundles the files that older 1.3 builds shipped in separate
+# subpackages (installed from the Terra repo as weak dependencies). Terra
+# still offers those 1.3.1 subpackages, and they conflict with the new
+# ghostty package, so exclude them from Terra and remove them first.
+exclude_ghostty_from_terra
+was_ghostty_installed=false
+rpm -q ghostty &>/dev/null && was_ghostty_installed=true
+stale_ghostty=()
+for subpkg in ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration; do
+    if rpm -q "$subpkg" &>/dev/null; then
+        stale_ghostty+=("$subpkg")
+    fi
+done
+if [ ${#stale_ghostty[@]} -gt 0 ]; then
+    printf "%s - Removing old ghostty split packages: %s\n" "${NOTE}" "${stale_ghostty[*]}"
+    sudo dnf remove -y "${stale_ghostty[@]}" >> "$LOG" 2>&1 || true
+fi
+# Removing a required subpackage can also remove ghostty itself
+if [ "$was_ghostty_installed" = "true" ] && ! rpm -q ghostty &>/dev/null; then
+    sudo dnf install -y ghostty >> "$LOG" 2>&1 || true
+fi
+
 # Update package cache and install packages
 if ! sudo dnf update -y >> "$LOG" 2>&1; then
     printf "%s - dnf update failed. See %s\n" "${WARN}" "$LOG"

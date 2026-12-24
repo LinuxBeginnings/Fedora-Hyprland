@@ -3,6 +3,12 @@
 ## Dec 2026
 
 - Fixed:
+    - ghostty 1.4 failed to install over the older 1.3 split subpackages on Fedora 44+
+        - `ghostty` 1.4 bundles the files that `ghostty-terminfo`, `ghostty-bash-completion`, `ghostty-zsh-completion` and `ghostty-shell-integration` 1.3.1 ship, so the packages conflict
+        - those 1.3.1 subpackages come from the Terra repository, and Terra declares them as `Supplements` for `ghostty`, so dnf pulls them back as weak dependencies even after removal
+        - `exclude_ghostty_from_terra` in `Global_functions.sh` adds `excludepkgs=ghostty*` to `/etc/yum.repos.d/terra.repo`; `copr.sh` and `luciole.sh` call it
+        - `copr.sh` also removes the stale subpackages before running `dnf update` and reinstalls `ghostty` only if the removal took it out
+        - `update-deps.sh` runs the same check and fix, excludes ghostty from Terra, removes the stale subpackages, and reinstalls `ghostty` only when needed
     - installs on Fedora 45 failed because the obsolete `alternateved/eza` COPR returned `404 for .../fedora-45-x86_64/repodata/repomd.xml`
         - eza is back in the official Fedora repositories as `rust-eza` starting with Fedora 43, and the COPR no longer publishes builds for newer releases
         - `copr.sh` no longer enables `alternateved/eza` and removes it from existing systems if a previous install had enabled it

@@ -106,6 +106,10 @@ if ! ensure_terra_repo; then
     exit 1
 fi
 
+# Keep Terra from pulling its old ghostty split subpackages, which conflict
+# with ghostty 1.4 from the scottames COPR
+exclude_ghostty_from_terra
+
 if ! install_luciole; then
     echo "${ERROR} Failed to install Luciole." | tee -a "$LOG"
     exit 1

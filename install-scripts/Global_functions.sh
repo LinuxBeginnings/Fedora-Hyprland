@@ -132,6 +132,29 @@ install_package() {
   return 1
 }
 
+# The Terra repo ships old ghostty 1.3.1 split subpackages (bash-completion,
+# zsh-completion, ...). They have Supplements on ghostty, so dnf pulls them back
+# as weak deps and they conflict with ghostty 1.4 from the scottames COPR.
+# Exclude ghostty packages from the Terra repo so this cannot happen.
+exclude_ghostty_from_terra() {
+  local repo_file="/etc/yum.repos.d/terra.repo"
+
+  if [ ! -f "$repo_file" ]; then
+    return 0
+  fi
+  if grep -q '^excludepkgs=.*ghostty' "$repo_file" 2>/dev/null; then
+    return 0
+  fi
+
+  echo -e "${NOTE} Excluding ghostty packages from the Terra repository..."
+  sudo awk '
+    /^\[/ { in_terra = ($0 == "[terra]") }
+    { print }
+    in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
+  ' "$repo_file" | sudo tee "$repo_file.tmp" >/dev/null &&
+    sudo mv "$repo_file.tmp" "$repo_file"
+}
+
 # Function for removing packages
 uninstall_package() {
   local pkg="$1"

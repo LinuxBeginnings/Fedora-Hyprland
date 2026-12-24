@@ -57,6 +57,9 @@ EZA_COPR="alternateved/eza"
 EZA_COPR_REPO_FILE="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:alternateved:eza.repo"
 # eza returned to the official Fedora repositories (rust-eza) in Fedora 43
 EZA_FEDORA_MIN=43
+TERRA_REPO_FILE="/etc/yum.repos.d/terra.repo"
+# ghostty 1.4 bundles the files these older 1.3 split subpackages ship
+GHOSTTY_SPLIT_PKGS=(ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration)
 
 mkdir -p "$LOG_DIR"
 cd "$PARENT_DIR" || {
@@ -147,8 +150,77 @@ ensure_eza_from_fedora() {
   return 0
 }
 
+# The Terra repo ships ghostty 1.3.1 split subpackages that conflict with
+# ghostty 1.4 from the scottames COPR. Terra declares them as Supplements for
+# ghostty, so dnf pulls them back as weak dependencies. Exclude ghostty from
+# Terra and remove the stale split subpackages.
+exclude_ghostty_from_terra() {
+  if [ ! -f "$TERRA_REPO_FILE" ]; then
+    echo "Terra repo not present; nothing to exclude"
+    return 0
+  fi
+  if grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; then
+    echo "ghostty packages are already excluded from Terra"
+    return 0
+  fi
+  echo "Excluding ghostty packages from the Terra repository"
+  if ! sudo awk '
+    /^\[/ { in_terra = ($0 == "[terra]") }
+    { print }
+    in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
+  ' "$TERRA_REPO_FILE" | sudo tee "$TERRA_REPO_FILE.tmp" >/dev/null; then
+    echo "Failed to update $TERRA_REPO_FILE"
+    return 1
+  fi
+  if ! sudo mv "$TERRA_REPO_FILE.tmp" "$TERRA_REPO_FILE"; then
+    echo "Failed to replace $TERRA_REPO_FILE"
+    return 1
+  fi
+  return 0
+}
+
+fix_ghostty_split_packages() {
+  local was_installed=false
+  local stale=()
+  local pkg
+
+  if rpm -q ghostty >/dev/null 2>&1; then
+    was_installed=true
+  fi
+  for pkg in "${GHOSTTY_SPLIT_PKGS[@]}"; do
+    if rpm -q "$pkg" >/dev/null 2>&1; then
+      stale+=("$pkg")
+    fi
+  done
+
+  if [ ${#stale[@]} -gt 0 ]; then
+    echo "Removing old ghostty split packages: ${stale[*]}"
+    if ! sudo dnf remove -y "${stale[@]}"; then
+      echo "Failed to remove old ghostty split packages"
+      return 1
+    fi
+  else
+    echo "Old ghostty split packages are not installed"
+  fi
+
+  # Removing a required subpackage can also remove ghostty itself
+  if [ "$was_installed" = "true" ] && ! rpm -q ghostty >/dev/null 2>&1; then
+    echo "Installing ghostty"
+    if ! sudo dnf install -y ghostty; then
+      echo "Failed to install ghostty"
+      return 1
+    fi
+  fi
+  return 0
+}
+
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run. Scripts that would execute:"
+  if [ -f "$TERRA_REPO_FILE" ] && ! grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; then
+    echo "  ghostty: exclude ghostty* from Terra, remove old ghostty split subpackages, reinstall ghostty if needed"
+  else
+    echo "  ghostty: check and remove old ghostty split subpackages if installed"
+  fi
   if fedora_eza_available; then
     echo "  eza: remove ${EZA_COPR} COPR if enabled and ensure eza is installed from the Fedora repo"
   else
@@ -167,6 +239,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 RUN_STAMP="$(date +%d-%H%M%S)"
+GHOSTTY_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_ghostty.log"
 EZA_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_eza.log"
 DEPENDENCIES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_dependencies.log"
 PACKAGES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_packages.log"
@@ -178,12 +251,25 @@ strip_ansi() {
   sed -r 's/\x1B\[[0-9;]*[mK]//g'
 }
 
+ghostty_status=0
 eza_status=0
 dependencies_status=0
 packages_status=0
 luciole_status=0
 pre_cleanup_status=0
 check_status=0
+
+echo "Checking ghostty packages and Terra repo"
+{
+  exclude_ghostty_from_terra
+  exclude_status=$?
+  fix_ghostty_split_packages
+  split_status=$?
+  if [ "$exclude_status" -ne 0 ] || [ "$split_status" -ne 0 ]; then
+    exit 1
+  fi
+} 2>&1 | tee "$GHOSTTY_LOG"
+ghostty_status=${PIPESTATUS[0]}
 
 echo "Checking eza COPR and Fedora repo package"
 ensure_eza_from_fedora 2>&1 | tee "$EZA_LOG"
@@ -272,6 +358,7 @@ if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup script: ${PRE_CLEANUP_SCRIPT:-none}"
 fi
 echo "Final check script: ${CHECK_SCRIPT:-none}"
+echo "ghostty setup exit status: $ghostty_status"
 echo "eza setup exit status: $eza_status"
 echo "Dependencies exit status: $dependencies_status"
 echo "Packages exit status: $packages_status"
