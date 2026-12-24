@@ -3,6 +3,11 @@
 ## Dec 2026
 
 - Fixed:
+    - installs on Fedora 45 failed because the obsolete `alternateved/eza` COPR returned `404 for .../fedora-45-x86_64/repodata/repomd.xml`
+        - eza is back in the official Fedora repositories as `rust-eza` starting with Fedora 43, and the COPR no longer publishes builds for newer releases
+        - `copr.sh` no longer enables `alternateved/eza` and removes it from existing systems if a previous install had enabled it
+        - `update-deps.sh` removes the stale COPR on Fedora 43+, installs eza from the Fedora repo when missing, and replaces a COPR-installed eza via `dnf distro-sync`
+        - Older than Fedora 43 keeps the COPR, where the official eza package is not available
     - `ags.sh` reported `nodejs-npm` as failed although npm was usable
         - `nodejs-npm` is its own package on newer Fedora releases and part of `nodejs` on older ones, so the exact-name check missed a valid install
         - The dependency list now asks for `nodejs`, and the script checks the `npm` command instead of the package name

@@ -26,7 +26,8 @@ COPR_REPOS=(
     erikreider/SwayNotificationCenter
     errornointernet/packages
     tofik/nwg-shell
-    alternateved/eza
+    # alternateved/eza removed: eza is back in the official Fedora repos (rust-eza)
+    # and the COPR has no builds for newer Fedora releases (404 repomd.xml)
     lihaohong/yazi
     opuk/bottom
     atim/lazygit
@@ -76,6 +77,13 @@ if ! sudo dnf install -y \
     "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm" >> "$LOG" 2>&1; then
     printf "%s - Failed to enable RPM Fusion repositories. See %s\n" "${ERROR}" "$LOG"
     exit 1
+fi
+
+# Remove the obsolete alternateved/eza COPR if a previous install enabled it,
+# otherwise dnf keeps failing on its missing repodata
+if sudo dnf copr list 2>/dev/null | grep -q "alternateved/eza"; then
+    printf "%s - Removing obsolete ${SKY_BLUE}%s${RESET} COPR...\n" "${NOTE}" "alternateved/eza"
+    sudo dnf copr remove -y "alternateved/eza" >> "$LOG" 2>&1 || true
 fi
 
 # Enable COPR Repositories

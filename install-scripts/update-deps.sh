@@ -53,6 +53,10 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$SCRIPT_DIR/.."
 LOG_DIR="$PARENT_DIR/Install-Logs"
+EZA_COPR="alternateved/eza"
+EZA_COPR_REPO_FILE="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:alternateved:eza.repo"
+# eza returned to the official Fedora repositories (rust-eza) in Fedora 43
+EZA_FEDORA_MIN=43
 
 mkdir -p "$LOG_DIR"
 cd "$PARENT_DIR" || {
@@ -100,8 +104,56 @@ if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && [ ! -f "$
   exit 1
 fi
 
+fedora_eza_available() {
+  local ver
+  ver="$(rpm -E %fedora 2>/dev/null)"
+  [[ "$ver" =~ ^[0-9]+$ ]] && [ "$ver" -ge "$EZA_FEDORA_MIN" ]
+}
+
+# Remove the obsolete alternateved/eza COPR when eza is in the official Fedora
+# repos, and make sure eza is installed from there instead of the COPR.
+ensure_eza_from_fedora() {
+  if ! fedora_eza_available; then
+    echo "eza is only in the official Fedora repos from Fedora ${EZA_FEDORA_MIN} onward; keeping ${EZA_COPR} on Fedora $(rpm -E %fedora 2>/dev/null)."
+    return 0
+  fi
+
+  if sudo dnf copr list 2>/dev/null | grep -q "$EZA_COPR"; then
+    echo "Removing obsolete COPR repository: $EZA_COPR"
+    if ! sudo dnf copr remove -y "$EZA_COPR"; then
+      echo "Failed to remove COPR repository: $EZA_COPR"
+      return 1
+    fi
+  fi
+  if [ -f "$EZA_COPR_REPO_FILE" ]; then
+    sudo rm -f "$EZA_COPR_REPO_FILE"
+  fi
+
+  if ! rpm -q eza >/dev/null 2>&1; then
+    echo "Installing eza from the Fedora repository"
+    if ! sudo dnf install -y eza; then
+      echo "Failed to install eza from the Fedora repository"
+      return 1
+    fi
+  elif rpm -q --qf '%{VENDOR}\n' eza 2>/dev/null | grep -qi 'copr'; then
+    echo "Replacing COPR eza with the Fedora repository package"
+    if ! sudo dnf distro-sync -y eza; then
+      echo "Failed to replace eza with the Fedora repository package"
+      return 1
+    fi
+  else
+    echo "eza is installed from the Fedora repository"
+  fi
+  return 0
+}
+
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run. Scripts that would execute:"
+  if fedora_eza_available; then
+    echo "  eza: remove ${EZA_COPR} COPR if enabled and ensure eza is installed from the Fedora repo"
+  else
+    echo "  eza: keep ${EZA_COPR} COPR (official eza requires Fedora ${EZA_FEDORA_MIN}+)"
+  fi
   [ -n "$DEPENDENCIES_SCRIPT" ] && echo "  dependencies: $DEPENDENCIES_SCRIPT"
   [ -n "$PACKAGES_SCRIPT" ] && echo "  packages: $PACKAGES_SCRIPT"
   if ! command -v luciole >/dev/null 2>&1; then
@@ -115,6 +167,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 RUN_STAMP="$(date +%d-%H%M%S)"
+EZA_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_eza.log"
 DEPENDENCIES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_dependencies.log"
 PACKAGES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_packages.log"
 LUCIOLE_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_luciole.log"
@@ -125,11 +178,16 @@ strip_ansi() {
   sed -r 's/\x1B\[[0-9;]*[mK]//g'
 }
 
+eza_status=0
 dependencies_status=0
 packages_status=0
 luciole_status=0
 pre_cleanup_status=0
 check_status=0
+
+echo "Checking eza COPR and Fedora repo package"
+ensure_eza_from_fedora 2>&1 | tee "$EZA_LOG"
+eza_status=${PIPESTATUS[0]}
 
 if [ -n "$DEPENDENCIES_SCRIPT" ]; then
   echo "Running dependencies script: $(basename "$DEPENDENCIES_SCRIPT")"
@@ -214,6 +272,7 @@ if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup script: ${PRE_CLEANUP_SCRIPT:-none}"
 fi
 echo "Final check script: ${CHECK_SCRIPT:-none}"
+echo "eza setup exit status: $eza_status"
 echo "Dependencies exit status: $dependencies_status"
 echo "Packages exit status: $packages_status"
 echo "Luciole exit status: $luciole_status"
