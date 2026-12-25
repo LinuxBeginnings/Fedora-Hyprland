@@ -58,8 +58,12 @@ EZA_COPR_REPO_FILE="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:alternateve
 # eza returned to the official Fedora repositories (rust-eza) in Fedora 43
 EZA_FEDORA_MIN=43
 TERRA_REPO_FILE="/etc/yum.repos.d/terra.repo"
+# Newer terra-release packages (Fedora 46 / Rawhide) ship the repo file under
+# /usr/share/dnf5/repos.d/ and take overrides from /etc/dnf/repos.override.d/
+TERRA_DNF5_REPO_FILE="/usr/share/dnf5/repos.d/terra.repo"
+TERRA_OVERRIDE_FILE="/etc/dnf/repos.override.d/terra-ghostty-exclude.repo"
 # ghostty 1.4 bundles the files these older 1.3 split subpackages ship
-GHOSTTY_SPLIT_PKGS=(ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration)
+GHOSTTY_SPLIT_PKGS=(ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration ghostty-fish-completion)
 
 mkdir -p "$LOG_DIR"
 cd "$PARENT_DIR" || {
@@ -151,30 +155,54 @@ ensure_eza_from_fedora() {
 }
 
 # The Terra repo ships ghostty 1.3.1 split subpackages that conflict with
-# ghostty 1.4 from the scottames COPR. Terra declares them as Supplements for
-# ghostty, so dnf pulls them back as weak dependencies. Exclude ghostty from
-# Terra and remove the stale split subpackages.
+# ghostty 1.4. Terra declares them as Supplements for ghostty, so dnf pulls them
+# back as weak dependencies. Exclude ghostty from Terra and remove the stale
+# split subpackages.
+ghostty_excluded_from_terra() {
+  { [ -f "$TERRA_REPO_FILE" ] && grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; } ||
+    { [ -f "$TERRA_DNF5_REPO_FILE" ] && grep -q '^excludepkgs=.*ghostty' "$TERRA_OVERRIDE_FILE" 2>/dev/null; }
+}
+
 exclude_ghostty_from_terra() {
-  if [ ! -f "$TERRA_REPO_FILE" ]; then
+  if [ ! -f "$TERRA_REPO_FILE" ] && [ ! -f "$TERRA_DNF5_REPO_FILE" ]; then
     echo "Terra repo not present; nothing to exclude"
     return 0
   fi
-  if grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; then
-    echo "ghostty packages are already excluded from Terra"
-    return 0
+
+  if [ -f "$TERRA_REPO_FILE" ]; then
+    if grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; then
+      echo "ghostty packages are already excluded from Terra"
+    else
+      echo "Excluding ghostty packages from the Terra repository"
+      if ! sudo awk '
+        /^\[/ { in_terra = ($0 == "[terra]") }
+        { print }
+        in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
+      ' "$TERRA_REPO_FILE" | sudo tee "$TERRA_REPO_FILE.tmp" >/dev/null; then
+        echo "Failed to update $TERRA_REPO_FILE"
+        return 1
+      fi
+      if ! sudo mv "$TERRA_REPO_FILE.tmp" "$TERRA_REPO_FILE"; then
+        echo "Failed to replace $TERRA_REPO_FILE"
+        return 1
+      fi
+    fi
   fi
-  echo "Excluding ghostty packages from the Terra repository"
-  if ! sudo awk '
-    /^\[/ { in_terra = ($0 == "[terra]") }
-    { print }
-    in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
-  ' "$TERRA_REPO_FILE" | sudo tee "$TERRA_REPO_FILE.tmp" >/dev/null; then
-    echo "Failed to update $TERRA_REPO_FILE"
-    return 1
-  fi
-  if ! sudo mv "$TERRA_REPO_FILE.tmp" "$TERRA_REPO_FILE"; then
-    echo "Failed to replace $TERRA_REPO_FILE"
-    return 1
+
+  if [ -f "$TERRA_DNF5_REPO_FILE" ]; then
+    if grep -q '^excludepkgs=.*ghostty' "$TERRA_OVERRIDE_FILE" 2>/dev/null; then
+      echo "ghostty packages are already excluded from Terra"
+    else
+      echo "Excluding ghostty packages from the Terra repository"
+      if ! sudo mkdir -p "$(dirname "$TERRA_OVERRIDE_FILE")"; then
+        echo "Failed to create $(dirname "$TERRA_OVERRIDE_FILE")"
+        return 1
+      fi
+      if ! printf '[terra]\nexcludepkgs=ghostty*\n' | sudo tee "$TERRA_OVERRIDE_FILE" >/dev/null; then
+        echo "Failed to write $TERRA_OVERRIDE_FILE"
+        return 1
+      fi
+    fi
   fi
   return 0
 }
@@ -216,7 +244,7 @@ fix_ghostty_split_packages() {
 
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run. Scripts that would execute:"
-  if [ -f "$TERRA_REPO_FILE" ] && ! grep -q '^excludepkgs=.*ghostty' "$TERRA_REPO_FILE" 2>/dev/null; then
+  if ! ghostty_excluded_from_terra && { [ -f "$TERRA_REPO_FILE" ] || [ -f "$TERRA_DNF5_REPO_FILE" ]; }; then
     echo "  ghostty: exclude ghostty* from Terra, remove old ghostty split subpackages, reinstall ghostty if needed"
   else
     echo "  ghostty: check and remove old ghostty split subpackages if installed"

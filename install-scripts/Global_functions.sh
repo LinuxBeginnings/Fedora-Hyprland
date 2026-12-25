@@ -134,25 +134,32 @@ install_package() {
 
 # The Terra repo ships old ghostty 1.3.1 split subpackages (bash-completion,
 # zsh-completion, ...). They have Supplements on ghostty, so dnf pulls them back
-# as weak deps and they conflict with ghostty 1.4 from the scottames COPR.
-# Exclude ghostty packages from the Terra repo so this cannot happen.
+# as weak deps and they conflict with ghostty 1.4.
+# Older terra-release packages store the repo in /etc/yum.repos.d/terra.repo.
+# Newer ones (Fedora 46 / Rawhide) ship it in /usr/share/dnf5/repos.d/terra.repo,
+# which must not be edited directly; use /etc/dnf/repos.override.d/ instead.
 exclude_ghostty_from_terra() {
-  local repo_file="/etc/yum.repos.d/terra.repo"
+  local legacy_repo="/etc/yum.repos.d/terra.repo"
+  local dnf5_repo="/usr/share/dnf5/repos.d/terra.repo"
+  local override_dir="/etc/dnf/repos.override.d"
+  local override_file="$override_dir/terra-ghostty-exclude.repo"
 
-  if [ ! -f "$repo_file" ]; then
-    return 0
-  fi
-  if grep -q '^excludepkgs=.*ghostty' "$repo_file" 2>/dev/null; then
-    return 0
+  if [ -f "$legacy_repo" ] && ! grep -q '^excludepkgs=.*ghostty' "$legacy_repo" 2>/dev/null; then
+    echo -e "${NOTE} Excluding ghostty packages from the Terra repository..."
+    sudo awk '
+      /^\[/ { in_terra = ($0 == "[terra]") }
+      { print }
+      in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
+    ' "$legacy_repo" | sudo tee "$legacy_repo.tmp" >/dev/null &&
+      sudo mv "$legacy_repo.tmp" "$legacy_repo" || return 1
   fi
 
-  echo -e "${NOTE} Excluding ghostty packages from the Terra repository..."
-  sudo awk '
-    /^\[/ { in_terra = ($0 == "[terra]") }
-    { print }
-    in_terra && !added { print "excludepkgs=ghostty*"; added = 1 }
-  ' "$repo_file" | sudo tee "$repo_file.tmp" >/dev/null &&
-    sudo mv "$repo_file.tmp" "$repo_file"
+  if [ -f "$dnf5_repo" ] && ! grep -q '^excludepkgs=.*ghostty' "$override_file" 2>/dev/null; then
+    echo -e "${NOTE} Excluding ghostty packages from the Terra repository..."
+    sudo mkdir -p "$override_dir" || return 1
+    printf '[terra]\nexcludepkgs=ghostty*\n' | sudo tee "$override_file" >/dev/null || return 1
+  fi
+  return 0
 }
 
 # Function for removing packages

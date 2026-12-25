@@ -3,6 +3,10 @@
 ## Dec 2026
 
 - Fixed:
+    - ghostty 1.4 still failed to install on Fedora 46 / Rawhide
+        - newer `terra-release` packages ship the Terra repo in `/usr/share/dnf5/repos.d/terra.repo` instead of `/etc/yum.repos.d/terra.repo`, so `exclude_ghostty_from_terra` did nothing there
+        - `exclude_ghostty_from_terra` now also writes the override `/etc/dnf/repos.override.d/terra-ghostty-exclude.repo` when the dnf5 vendor repo file is present
+        - `ghostty-fish-completion` is now included in the stale split package removal list
     - ghostty 1.4 failed to install over the older 1.3 split subpackages on Fedora 44+
         - `ghostty` 1.4 bundles the files that `ghostty-terminfo`, `ghostty-bash-completion`, `ghostty-zsh-completion` and `ghostty-shell-integration` 1.3.1 ship, so the packages conflict
         - those 1.3.1 subpackages come from the Terra repository, and Terra declares them as `Supplements` for `ghostty`, so dnf pulls them back as weak dependencies even after removal

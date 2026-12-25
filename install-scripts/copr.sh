@@ -136,7 +136,7 @@ exclude_ghostty_from_terra
 was_ghostty_installed=false
 rpm -q ghostty &>/dev/null && was_ghostty_installed=true
 stale_ghostty=()
-for subpkg in ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration; do
+for subpkg in ghostty-terminfo ghostty-bash-completion ghostty-zsh-completion ghostty-shell-integration ghostty-fish-completion; do
     if rpm -q "$subpkg" &>/dev/null; then
         stale_ghostty+=("$subpkg")
     fi
