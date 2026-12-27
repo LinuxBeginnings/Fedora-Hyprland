@@ -2,6 +2,11 @@
 
 ## Dec 2026
 
+- Removed:
+    - "ags" and "rog" from install.sh menu
+        - Quickshell is already installed by default for desktop overview
+        - ROG laptops package configuration removed from the default options checklist
+
 - Fixed:
     - ghostty 1.4 still failed to install on Fedora 46 / Rawhide
         - newer `terra-release` packages ship the Terra repo in `/usr/share/dnf5/repos.d/terra.repo` instead of `/etc/yum.repos.d/terra.repo`, so `exclude_ghostty_from_terra` did nothing there

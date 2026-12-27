@@ -267,15 +267,13 @@ if ! check_services_running; then
     )
 fi
 
-# Add the remaining static options
+# Add the remaining static options (quickshell installed by default; ags and rog removed)
 options_command+=(
     "gtk_themes" "Install GTK themes (required for Dark/Light function)" "$gtk_themes"
     "bluetooth" "Do you want script to configure Bluetooth?" "$bluetooth"
     "thunar" "Do you want Thunar file manager to be installed?" "$thunar"
     "zsh" "Install zsh shell with Oh-My-Zsh?" "$zsh"
     "pokemon" "Add Pokemon color scripts to your terminal?" "$pokemon"
-    "rog" "Are you installing on Asus ROG laptops?" "$rog"
-    "ags" "Install AGS (Aylur's GTK Shell) v1 as an alternate overview?" "$ags"
     "dots" "Download and install pre-configured KooL Hyprland dotfiles?" "$dots"
 )
 
