@@ -3,9 +3,17 @@
 ## Dec 2026
 
 - Removed:
-    - "ags" and "rog" from install.sh menu
+    - "ags", "rog", "gtk_themes", and "input_group" from install.sh menu and presets
         - Quickshell is already installed by default for desktop overview
         - ROG laptops package configuration removed from the default options checklist
+        - GTK themes and input group configuration moved to default installation steps
+
+- Changed:
+    - `install.sh`:
+        - GTK themes (`gtk_themes.sh`) now installs by default as part of the desktop stack
+        - Input group configuration (`InputGroup.sh`) is now required and enabled by default for Waybar functionality
+        - Updated input group whiptail dialog message to "Adding you to input group for waybar features"
+        - Removed remaining option handling, defaults, and loop cases for "ags" and "rog"
 
 - Fixed:
     - ghostty 1.4 still failed to install on Fedora 46 / Rawhide

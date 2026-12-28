@@ -155,18 +155,14 @@ execute_script() {
 
 #################
 ## Default values for the options (will be overwritten by preset file if available)
-gtk_themes="OFF"
 bluetooth="OFF"
 thunar="OFF"
 sddm="OFF"
 sddm_theme="OFF"
 zsh="OFF"
 pokemon="OFF"
-rog="OFF"
 dots="OFF"
-input_group="OFF"
 nvidia="OFF"
-ags="OFF"
 
 # Function to load preset file
 load_preset() {
@@ -195,7 +191,7 @@ normalize_onoff() {
     fi
 }
 
-for option_var in gtk_themes bluetooth thunar sddm sddm_theme zsh pokemon rog dots input_group nvidia ags; do
+for option_var in bluetooth thunar sddm sddm_theme zsh pokemon dots nvidia; do
     printf -v "$option_var" '%s' "$(normalize_onoff "${!option_var}")"
 done
 
@@ -245,18 +241,9 @@ if [ "$nvidia_detected" == "true" ]; then
     )
 fi
 
-# Check if user is already in the 'input' group
-input_group_detected=false
+# Inform user if not in input group (required for Waybar features)
 if ! groups "$(whoami)" | grep -q '\binput\b'; then
-    input_group_detected=true
-    whiptail --title "Input Group" --msgbox "You are not currently in the input group.\n\nAdding you to the input group might be necessary for the Waybar keyboard-state functionality." 12 60
-fi
-
-# Add 'input_group' option if necessary
-if [ "$input_group_detected" == "true" ]; then
-    options_command+=(
-        "input_group" "Add your USER to input group for some waybar functionality?" "$input_group"
-    )
+    whiptail --title "Input Group" --msgbox "Adding you to input group for waybar features" 10 60
 fi
 
 # Conditionally add SDDM and SDDM theme options if no active login manager is found
@@ -267,9 +254,8 @@ if ! check_services_running; then
     )
 fi
 
-# Add the remaining static options (quickshell installed by default; ags and rog removed)
+# Add the remaining static options (quickshell and gtk_themes installed by default; ags and rog removed)
 options_command+=(
-    "gtk_themes" "Install GTK themes (required for Dark/Light function)" "$gtk_themes"
     "bluetooth" "Do you want script to configure Bluetooth?" "$bluetooth"
     "thunar" "Do you want Thunar file manager to be installed?" "$thunar"
     "zsh" "Install zsh shell with Oh-My-Zsh?" "$zsh"
@@ -382,6 +368,14 @@ echo "${INFO} Installing ${SKY_BLUE}xdg-desktop-portal-hyprland...${RESET}" | te
 sleep 1
 execute_script "xdph.sh" || echo "${WARN} xdg-desktop-portal-hyprland installation failed - screen sharing may not work. Check Install-Logs/." | tee -a "$LOG"
 
+sleep 1
+echo "${INFO} Adding user into ${SKY_BLUE}input group...${RESET}" | tee -a "$LOG"
+execute_script "InputGroup.sh"
+
+sleep 1
+echo "${INFO} Installing ${SKY_BLUE}GTK themes...${RESET}" | tee -a "$LOG"
+execute_script "gtk_themes.sh"
+
 # Clean up the selected options (remove quotes and trim spaces)
 selected_options=$(echo "$selected_options" | tr -d '"' | tr -s ' ')
 
@@ -405,14 +399,6 @@ for option in "${options[@]}"; do
         echo "${INFO} Configuring ${SKY_BLUE}nvidia stuff${RESET}" | tee -a "$LOG"
         execute_script "nvidia.sh"
         ;;
-    gtk_themes)
-        echo "${INFO} Installing ${SKY_BLUE}GTK themes...${RESET}" | tee -a "$LOG"
-        execute_script "gtk_themes.sh"
-        ;;
-    input_group)
-        echo "${INFO} Adding user into ${SKY_BLUE}input group...${RESET}" | tee -a "$LOG"
-        execute_script "InputGroup.sh"
-        ;;
     bluetooth)
         echo "${INFO} Configuring ${SKY_BLUE}Bluetooth...${RESET}" | tee -a "$LOG"
         execute_script "bluetooth.sh"
@@ -433,14 +419,6 @@ for option in "${options[@]}"; do
     pokemon)
         echo "${INFO} Adding ${SKY_BLUE}Pokemon color scripts to terminal...${RESET}" | tee -a "$LOG"
         execute_script "zsh_pokemon.sh"
-        ;;
-    rog)
-        echo "${INFO} Installing ${SKY_BLUE}ROG laptop packages...${RESET}" | tee -a "$LOG"
-        execute_script "rog.sh"
-        ;;
-    ags)
-        echo "${INFO} Installing ${SKY_BLUE}AGS (Aylur's GTK Shell)${RESET} v1 for desktop overview..." | tee -a "$LOG"
-        execute_script "ags.sh" || echo "${WARN} AGS installation failed - quickshell remains the default overview. Check Install-Logs/." | tee -a "$LOG"
         ;;
     dots)
         echo "${INFO} Installing pre-configured ${SKY_BLUE}KooL Hyprland dotfiles...${RESET}" | tee -a "$LOG"
