@@ -137,11 +137,12 @@ script_directory=install-scripts
 # Function to execute a script if it exists and make it executable
 execute_script() {
     local script="$1"
+    shift
     local script_path="$script_directory/$script"
     if [ -f "$script_path" ]; then
         chmod +x "$script_path"
         if [ -x "$script_path" ]; then
-            bash "$script_path"
+            bash "$script_path" "$@"
             return $?
         else
             echo "Failed to make script '$script' executable." | tee -a "$LOG"
@@ -163,6 +164,7 @@ zsh="OFF"
 pokemon="OFF"
 dots="OFF"
 nvidia="OFF"
+witty="OFF"
 
 # Function to load preset file
 load_preset() {
@@ -191,7 +193,7 @@ normalize_onoff() {
     fi
 }
 
-for option_var in bluetooth thunar sddm sddm_theme zsh pokemon dots nvidia; do
+for option_var in bluetooth thunar sddm sddm_theme zsh pokemon dots nvidia witty; do
     printf -v "$option_var" '%s' "$(normalize_onoff "${!option_var}")"
 done
 
@@ -260,6 +262,7 @@ options_command+=(
     "thunar" "Do you want Thunar file manager to be installed?" "$thunar"
     "zsh" "Install zsh shell with Oh-My-Zsh?" "$zsh"
     "pokemon" "Add Pokemon color scripts to your terminal?" "$pokemon"
+    "witty" "Install Witty terminal?" "$witty"
     "dots" "Download and install pre-configured KooL Hyprland dotfiles?" "$dots"
 )
 
@@ -419,6 +422,10 @@ for option in "${options[@]}"; do
     pokemon)
         echo "${INFO} Adding ${SKY_BLUE}Pokemon color scripts to terminal...${RESET}" | tee -a "$LOG"
         execute_script "zsh_pokemon.sh"
+        ;;
+    witty)
+        echo "${INFO} Installing ${SKY_BLUE}Witty terminal...${RESET}" | tee -a "$LOG"
+        execute_script "install-witty-terminal.sh" --install || echo "${WARN} Witty terminal installation failed - check Install-Logs/." | tee -a "$LOG"
         ;;
     dots)
         echo "${INFO} Installing pre-configured ${SKY_BLUE}KooL Hyprland dotfiles...${RESET}" | tee -a "$LOG"

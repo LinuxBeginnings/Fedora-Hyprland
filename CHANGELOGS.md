@@ -37,6 +37,11 @@
         - A missing npm now fails early with a clear message instead of breaking `npm install` later
 
 - Added:
+    - Witty terminal as an optional install (`install-scripts/install-witty-terminal.sh`)
+        - Ported from Debian-Hyprland to Fedora using `rpm` architecture detection and `sort -V` version comparison, with install, update, remove, status, dry-run, and force options
+        - Installs the latest GitHub release of `witty-terminal/witty` to `/usr/local` for `x86_64` and `aarch64`
+        - Added a `witty` option to the `install.sh` checklist and `preset.sh` (default `OFF`)
+        - `update-deps.sh` now checks for and updates Witty terminal when it is already installed
     - `luciole` (Noctalia file manager) to the default install and the final check
         - It is not in the Fedora repositories, so `install-scripts/luciole.sh` enables the third-party Terra repository (`https://terrapkg.com`) and installs the stable `luciole` package
         - `00-hypr-pkgs.sh` runs `luciole.sh` before the package loop, and `update-deps.sh` installs it on upgrades when it is missing

@@ -29,6 +29,8 @@ sddm_theme="ON"
 zsh="ON"
 ### add Pokemon color scripts to terminal
 pokemon="ON"
+###-Install Witty terminal
+witty="OFF"
 
 ###-Download and Add pre-configured Hyprland dotfiles?
 dots="ON"

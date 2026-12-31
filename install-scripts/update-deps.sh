@@ -21,6 +21,7 @@ Env overrides:
   DEPENDENCIES_SCRIPT     Path to dependencies script
   PACKAGES_SCRIPT         Path to packages script
   LUCIOLE_SCRIPT          Path to Noctalia Luciole script
+  WITTY_SCRIPT            Path to Witty terminal script
   CHECK_SCRIPT            Path to final check script
 EOF
 }
@@ -88,6 +89,7 @@ DEPENDENCIES_SCRIPT="${DEPENDENCIES_SCRIPT:-$(pick_script "dependencies" || pick
 PACKAGES_SCRIPT="${PACKAGES_SCRIPT:-$(pick_script "hypr-pkgs" || pick_script "pkgs")}"
 CHECK_SCRIPT="${CHECK_SCRIPT:-$(pick_script "Final-Check" || pick_script "Final")}"
 LUCIOLE_SCRIPT="${LUCIOLE_SCRIPT:-$SCRIPT_DIR/luciole.sh}"
+WITTY_SCRIPT="${WITTY_SCRIPT:-$SCRIPT_DIR/install-witty-terminal.sh}"
 PRE_CLEANUP_SCRIPT="$(pick_script "pre-cleanup" || true)"
 
 if [ -n "$DEPENDENCIES_SCRIPT" ] && [ ! -f "$DEPENDENCIES_SCRIPT" ]; then
@@ -104,6 +106,10 @@ if [ -n "$CHECK_SCRIPT" ] && [ ! -f "$CHECK_SCRIPT" ]; then
 fi
 if [ -n "$LUCIOLE_SCRIPT" ] && [ ! -f "$LUCIOLE_SCRIPT" ]; then
   echo "Script not found: $LUCIOLE_SCRIPT"
+  exit 1
+fi
+if [ -n "$WITTY_SCRIPT" ] && [ ! -f "$WITTY_SCRIPT" ]; then
+  echo "Script not found: $WITTY_SCRIPT"
   exit 1
 fi
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && [ ! -f "$PRE_CLEANUP_SCRIPT" ]; then
@@ -261,6 +267,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
   else
     echo "  luciole: skipped (luciole already installed at $(command -v luciole))"
   fi
+  if command -v witty >/dev/null 2>&1 || [ -x /usr/local/bin/witty ]; then
+    [ -n "$WITTY_SCRIPT" ] && echo "  witty: $WITTY_SCRIPT --update (updates installed Witty terminal)"
+  else
+    echo "  witty: skipped (Witty terminal not installed)"
+  fi
   [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && echo "  pre-cleanup: $PRE_CLEANUP_SCRIPT"
   [ -n "$CHECK_SCRIPT" ] && echo "  final check: $CHECK_SCRIPT"
   exit 0
@@ -272,6 +283,7 @@ EZA_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_eza.log"
 DEPENDENCIES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_dependencies.log"
 PACKAGES_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_packages.log"
 LUCIOLE_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_luciole.log"
+WITTY_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_witty.log"
 PRE_CLEANUP_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_pre-cleanup.log"
 CHECK_LOG="$LOG_DIR/update-deps-${RUN_STAMP}_check.log"
 
@@ -284,6 +296,7 @@ eza_status=0
 dependencies_status=0
 packages_status=0
 luciole_status=0
+witty_status=0
 pre_cleanup_status=0
 check_status=0
 
@@ -330,6 +343,19 @@ else
   echo "luciole already installed ($(command -v luciole)). Skipping Luciole script."
 fi
 
+# Witty terminal is optional; only check for updates when it is already installed.
+if command -v witty >/dev/null 2>&1 || [ -x /usr/local/bin/witty ]; then
+  if [ -n "$WITTY_SCRIPT" ]; then
+    echo
+    echo "Witty terminal is installed. Checking for updates: $(basename "$WITTY_SCRIPT")"
+    bash "$WITTY_SCRIPT" --update 2>&1 | tee "$WITTY_LOG"
+    witty_status=${PIPESTATUS[0]}
+  fi
+else
+  echo
+  echo "Witty terminal is not installed. Skipping Witty update."
+fi
+
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ]; then
   echo
   echo "Running pre-cleanup script: $(basename "$PRE_CLEANUP_SCRIPT")"
@@ -347,6 +373,7 @@ fi
 clean_dependencies_log="$(mktemp)"
 clean_packages_log="$(mktemp)"
 clean_luciole_log="$(mktemp)"
+clean_witty_log="$(mktemp)"
 clean_check_log="$(mktemp)"
 if [ -f "$DEPENDENCIES_LOG" ]; then
   strip_ansi < "$DEPENDENCIES_LOG" > "$clean_dependencies_log"
@@ -356,6 +383,9 @@ if [ -f "$PACKAGES_LOG" ]; then
 fi
 if [ -f "$LUCIOLE_LOG" ]; then
   strip_ansi < "$LUCIOLE_LOG" > "$clean_luciole_log"
+fi
+if [ -f "$WITTY_LOG" ]; then
+  strip_ansi < "$WITTY_LOG" > "$clean_witty_log"
 fi
 if [ -f "$CHECK_LOG" ]; then
   strip_ansi < "$CHECK_LOG" > "$clean_check_log"
@@ -370,7 +400,7 @@ if [ -n "$latest_final_log" ] && [ -f "$latest_final_log" ]; then
   mapfile -t missing_pkgs < <(strip_ansi < "$latest_final_log" | awk 'NF==1')
 fi
 
-rm -f "$clean_dependencies_log" "$clean_packages_log" "$clean_luciole_log" "$clean_check_log"
+rm -f "$clean_dependencies_log" "$clean_packages_log" "$clean_luciole_log" "$clean_witty_log" "$clean_check_log"
 
 echo
 echo "Summary"
@@ -382,6 +412,11 @@ if ! command -v luciole >/dev/null 2>&1; then
 else
   echo "Luciole script: ${LUCIOLE_SCRIPT:-none} (luciole present)"
 fi
+if command -v witty >/dev/null 2>&1 || [ -x /usr/local/bin/witty ]; then
+  echo "Witty script: ${WITTY_SCRIPT:-none} (witty present)"
+else
+  echo "Witty script: ${WITTY_SCRIPT:-none} (witty not installed)"
+fi
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup script: ${PRE_CLEANUP_SCRIPT:-none}"
 fi
@@ -391,6 +426,7 @@ echo "eza setup exit status: $eza_status"
 echo "Dependencies exit status: $dependencies_status"
 echo "Packages exit status: $packages_status"
 echo "Luciole exit status: $luciole_status"
+echo "Witty update exit status: $witty_status"
 if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ]; then
   echo "Pre-cleanup exit status: $pre_cleanup_status"
 fi
