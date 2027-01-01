@@ -120,7 +120,7 @@ fi
 is_foot_installed() {
   command -v foot >/dev/null 2>&1 && {
     if command -v rpm >/dev/null 2>&1; then
-      rpm -q foot-themes &>/dev/null
+      rpm -q foot &>/dev/null
     else
       [ -d /usr/share/foot/themes ]
     fi
@@ -273,9 +273,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   [ -n "$DEPENDENCIES_SCRIPT" ] && echo "  dependencies: $DEPENDENCIES_SCRIPT"
   [ -n "$PACKAGES_SCRIPT" ] && echo "  packages: $PACKAGES_SCRIPT"
   if ! is_foot_installed; then
-    echo "  foot terminal / themes: not installed (will install foot foot-themes)"
+    echo "  foot terminal: not installed (will install foot)"
   else
-    echo "  foot terminal / themes: skipped (already installed at $(command -v foot))"
+    echo "  foot terminal: skipped (already installed at $(command -v foot))"
   fi
   if ! command -v luciole >/dev/null 2>&1; then
     [ -n "$LUCIOLE_SCRIPT" ] && echo "  luciole: $LUCIOLE_SCRIPT (adds the Terra repo and installs luciole)"
@@ -344,12 +344,12 @@ if [ -n "$PACKAGES_SCRIPT" ]; then
   packages_status=${PIPESTATUS[0]}
 fi
 
-# Ensure foot terminal and foot-themes are installed
+# Ensure foot terminal is installed (includes themes on Fedora)
 if ! is_foot_installed; then
   echo
-  echo "foot or foot-themes not found. Installing foot and foot-themes..."
-  if ! sudo dnf install -y foot foot-themes 2>&1 | tee -a "$PACKAGES_LOG"; then
-    echo "foot / foot-themes install failed."
+  echo "foot not found. Installing foot..."
+  if ! sudo dnf install -y foot 2>&1 | tee -a "$PACKAGES_LOG"; then
+    echo "foot install failed."
   fi
 fi
 
@@ -432,9 +432,9 @@ echo "-------"
 echo "Dependencies script: ${DEPENDENCIES_SCRIPT:-none}"
 echo "Packages script: ${PACKAGES_SCRIPT:-none}"
 if is_foot_installed; then
-  echo "Foot terminal & themes: present"
+  echo "Foot terminal: present"
 else
-  echo "Foot terminal & themes: missing"
+  echo "Foot terminal: missing"
 fi
 if ! command -v luciole >/dev/null 2>&1; then
   echo "Luciole script: ${LUCIOLE_SCRIPT:-none}"

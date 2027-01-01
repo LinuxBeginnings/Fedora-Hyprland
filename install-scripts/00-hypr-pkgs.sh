@@ -36,7 +36,6 @@ hypr_package=(
     jq
     kitty
     foot
-    foot-themes
     kvantum
     kvantum-qt5
     lua

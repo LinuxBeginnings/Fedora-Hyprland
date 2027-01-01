@@ -3,9 +3,9 @@
 ## Jan 2027
 
 - Added:
-    - Foot terminal and foot-themes packages
-        - added `foot` and `foot-themes` to `hypr_package` in `install-scripts/00-hypr-pkgs.sh`
-        - added foot terminal and foot-themes verification and automatic installation to `install-scripts/update-deps.sh`
+    - Foot terminal package
+        - added `foot` (which includes themes on Fedora) to `hypr_package` in `install-scripts/00-hypr-pkgs.sh` and `install-scripts/02-Final-Check.sh`
+        - added `foot` terminal verification and automatic installation to `install-scripts/update-deps.sh`
 
 ## Dec 2026
 

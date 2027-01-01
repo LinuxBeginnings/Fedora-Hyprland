@@ -26,6 +26,7 @@ packages=(
     wl-clipboard
     wlogout
     kitty
+    foot
     hypridle
     hyprlock
     hyprland
