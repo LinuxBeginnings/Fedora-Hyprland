@@ -117,6 +117,16 @@ if [ "$INCLUDE_PRE_CLEANUP" -eq 1 ] && [ -n "$PRE_CLEANUP_SCRIPT" ] && [ ! -f "$
   exit 1
 fi
 
+is_foot_installed() {
+  command -v foot >/dev/null 2>&1 && {
+    if command -v rpm >/dev/null 2>&1; then
+      rpm -q foot-themes &>/dev/null
+    else
+      [ -d /usr/share/foot/themes ]
+    fi
+  }
+}
+
 fedora_eza_available() {
   local ver
   ver="$(rpm -E %fedora 2>/dev/null)"
@@ -262,6 +272,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
   fi
   [ -n "$DEPENDENCIES_SCRIPT" ] && echo "  dependencies: $DEPENDENCIES_SCRIPT"
   [ -n "$PACKAGES_SCRIPT" ] && echo "  packages: $PACKAGES_SCRIPT"
+  if ! is_foot_installed; then
+    echo "  foot terminal / themes: not installed (will install foot foot-themes)"
+  else
+    echo "  foot terminal / themes: skipped (already installed at $(command -v foot))"
+  fi
   if ! command -v luciole >/dev/null 2>&1; then
     [ -n "$LUCIOLE_SCRIPT" ] && echo "  luciole: $LUCIOLE_SCRIPT (adds the Terra repo and installs luciole)"
   else
@@ -327,6 +342,15 @@ if [ -n "$PACKAGES_SCRIPT" ]; then
   echo "Running packages script: $(basename "$PACKAGES_SCRIPT")"
   bash "$PACKAGES_SCRIPT" 2>&1 | tee "$PACKAGES_LOG"
   packages_status=${PIPESTATUS[0]}
+fi
+
+# Ensure foot terminal and foot-themes are installed
+if ! is_foot_installed; then
+  echo
+  echo "foot or foot-themes not found. Installing foot and foot-themes..."
+  if ! sudo dnf install -y foot foot-themes 2>&1 | tee -a "$PACKAGES_LOG"; then
+    echo "foot / foot-themes install failed."
+  fi
 fi
 
 # Luciole is not in the Fedora repositories: the dedicated script enables the
@@ -407,6 +431,11 @@ echo "Summary"
 echo "-------"
 echo "Dependencies script: ${DEPENDENCIES_SCRIPT:-none}"
 echo "Packages script: ${PACKAGES_SCRIPT:-none}"
+if is_foot_installed; then
+  echo "Foot terminal & themes: present"
+else
+  echo "Foot terminal & themes: missing"
+fi
 if ! command -v luciole >/dev/null 2>&1; then
   echo "Luciole script: ${LUCIOLE_SCRIPT:-none}"
 else

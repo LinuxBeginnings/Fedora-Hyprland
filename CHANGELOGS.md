@@ -1,5 +1,12 @@
 ## CHANGELOGS
 
+## Jan 2027
+
+- Added:
+    - Foot terminal and foot-themes packages
+        - added `foot` and `foot-themes` to `hypr_package` in `install-scripts/00-hypr-pkgs.sh`
+        - added foot terminal and foot-themes verification and automatic installation to `install-scripts/update-deps.sh`
+
 ## Dec 2026
 
 - Removed:
